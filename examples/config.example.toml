@@ -1,0 +1,104 @@
+# An example config. Copy it to instance/config.toml (or anywhere, and point DW_CONFIG at it).
+#
+# ── Settings ────────────────────────────────────────────────────────────────────────────
+# Key order inside a table doesn't matter. Domain entries here keep one order so they read
+# alike: profile, mail, registrar, registrar_iana_id, nameservers, cert_issuers, dnssec,
+# records. Unknown keys and duplicate domains are refused when the file loads, by line.
+#
+# [watch]: how every run behaves. Every key is optional.
+#   state              where the last run's state is kept: "file:<path>" or
+#                      "s3://<bucket>/<key>". Absent: "file:state/state.json". DW_STATE wins.
+#   alert              where alerts go: "digest" (one live and one parked GitHub issue),
+#                      "github" (an issue per domain), "log", "sns:<topic-arn>" or
+#                      "ses:<to-address>". Absent: "log". DW_ALERT wins.
+#   expiry_warn_days   a whole number: warn when the registration ends within this many days.
+#                      Absent: 60.
+#   expiry_fail_days   a whole number: fail when it ends within this many days. Absent: 30.
+#                      Must be smaller than expiry_warn_days.
+#   Refused here: token, api_token, cloudflare_api_token and github_token. Secrets come
+#   only from the environment.
+#
+# [domains."<name>"]: one entry per domain. Only profile is required. Anything written in
+# an entry is pinned and wins; anything left out is learned on the first run that sees it.
+#   profile            "parked", "live" or "registration". Required. A parked domain is held
+#                      to the fixed parked standard: no mail, no certificates, nothing served.
+#                      A registration domain (listed for sale; a marketplace controls its DNS)
+#                      has only its registrar, nameservers, transfer lock, expiry, registry
+#                      record and DNSSEC checked, and takes no mail, cert_issuers or records.
+#   mail               live only, true or false. true holds the domain to the mail standard
+#                      (a real MX, one SPF, DMARC quarantine or reject); false to the no-mail
+#                      standard (null MX, SPF -all, strict DMARC reject). Absent: learned from
+#                      its MX. Refused on the other profiles.
+#   registrar          a string, the registrar as the registry names it, compared ignoring
+#                      case. Absent, with registrar_iana_id absent too: learned.
+#   registrar_iana_id  a string, the registrar's IANA number, such as "83". When set, the
+#                      number is what's compared and registrar is only a label.
+#   nameservers        a list of hostnames. Absent or []: learned, from the registry or DNS.
+#   cert_issuers       a list of certificate authority names as the logs give them, such as
+#                      "Let's Encrypt". Live: absent means learned from the logs, and []
+#                      means no certificate is expected. Parked: absent or [] means none
+#                      expected; a list allows those issuers.
+#   dnssec             "required" makes missing DNSSEC a failure. Absent: optional, but once
+#                      seen on, its removal is a failure until a relearn. DNSSEC that is on
+#                      but doesn't validate fails either way.
+#   records            live only; refused on the other profiles. A list of
+#                      { name, type, values }, name "@" for the apex or a label such as
+#                      "_dmarc". Listed records are checked exactly. Absent: @ MX, @ TXT,
+#                      @ CAA and _dmarc TXT are learned; other records are checked only if
+#                      listed.
+#
+# ── Templates ───────────────────────────────────────────────────────────────────────────
+# Copy one, take one "# " off the front of each line, and fill in the name. The optional
+# lines stay commented until you uncomment the ones you want to pin. A parked domain takes
+# no mail and no records, so its template has neither.
+#
+# [domains."example.com"]
+# profile = "parked"
+# # registrar = "Example Registrar, Inc."
+# # registrar_iana_id = "9999"
+# # nameservers = ["ns1.example-dns.test", "ns2.example-dns.test"]
+# # cert_issuers = []
+# # dnssec = "required"
+#
+# [domains."example.net"]
+# profile = "live"
+# # mail = true
+# # registrar = "Example Registrar, Inc."
+# # registrar_iana_id = "9999"
+# # nameservers = ["ns1.example-dns.test", "ns2.example-dns.test"]
+# # cert_issuers = ["Let's Encrypt"]
+# # dnssec = "required"
+# # records = [
+# #   { name = "@", type = "MX", values = ["10 mx1.mail.test."] },
+# #   { name = "@", type = "TXT", values = ["v=spf1 include:_spf.mail.test -all"] },
+# #   { name = "_dmarc", type = "TXT", values = ["v=DMARC1; p=reject;"] },
+# #   { name = "@", type = "CAA", values = ['0 issue "letsencrypt.org"'] },
+# # ]
+
+[watch]
+state = "file:state/state.json"   # or s3://bucket/key
+alert = "github"                  # or digest, log, sns:<topic-arn>, ses:<to-address>
+expiry_warn_days = 60
+expiry_fail_days = 30
+
+# A parked domain: no mail, no certificates, nothing served. The watch checks for a null MX,
+# SPF -all, DMARC reject with strict alignment, an empty wildcard DKIM key and CAA forbidding issuance.
+[domains."example.com"]
+profile = "parked"
+registrar = "Example Registrar, Inc."     # as the registry names it; or use registrar_iana_id
+nameservers = ["ns1.example-dns.test", "ns2.example-dns.test"]
+cert_issuers = []                          # parked: any new certificate is unexpected
+
+# A live domain: the watch checks the records listed exactly, and learns the apex MX, TXT and
+# CAA and the _dmarc TXT when they aren't listed.
+[domains."example.net"]
+profile = "live"
+registrar_iana_id = "9999"
+nameservers = ["ns1.example-dns.test", "ns2.example-dns.test"]
+cert_issuers = ["Let's Encrypt", "Google Trust Services"]
+records = [
+  { name = "@", type = "MX", values = ["10 mx1.mail.test.", "20 mx2.mail.test."] },
+  { name = "@", type = "TXT", values = ["v=spf1 include:_spf.mail.test -all"] },
+  { name = "www", type = "CNAME", values = ["example.pages.test."] },
+  { name = "@", type = "CAA", values = ['0 issue "letsencrypt.org"', '0 issue "pki.goog"'] },
+]

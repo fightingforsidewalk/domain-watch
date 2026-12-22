@@ -1,0 +1,15 @@
+# The actions the workflows run (checkout, setup-python) are the only dependencies here:
+# the watch itself is Python standard library only.
+#
+# A new release is proposed only once it is seven days old (cooldown). The cooldown holds back
+# version updates only: a fix for a published advisory is proposed at once. Nothing merges
+# these pull requests automatically; the owner reads and merges each one.
+# tests/test_dependabot.py fails if any entry here loses its seven-day cooldown.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7

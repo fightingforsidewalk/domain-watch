@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+dist/
+.DS_Store
+.vscode/
+.idea/
+# A config, state or dashboard of your own, made by running the watch in this checkout,
+# names your domains. Keep them in a repository of your own, never here.
+instance/
+state/
+DASHBOARD.md
+.claude/settings.local.json

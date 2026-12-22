@@ -1,0 +1,97 @@
+name: domain-watch
+
+# An example to copy, for a repository of your own: the one that holds your config, and where
+# the watch keeps its state, its dashboard and its alert issues. Save it there as
+# .github/workflows/domain-watch.yml and replace every placeholder in angle brackets:
+#
+#   <CONFIG-PATH>       your config file's path in your repository, such as instance/config.toml.
+#                       It appears twice: under "paths" and as DW_CONFIG.
+#   <MINUTE> <HOUR>     when the daily run starts, in UTC. Pick an odd minute: runs scheduled
+#                       on the hour start late.
+#   <TOOL-REPOSITORY>   where this tool lives on GitHub, as owner/name: the repository you
+#                       copied this file from, or your fork of it.
+#   <TOOL-VERSION>      the release tag or full commit hash of the tool to run. A commit hash
+#                       cannot be moved; a tag can.
+#   <COMMIT-EMAIL>      the address the state commits are made under. Any address works; a
+#                       GitHub no-reply address keeps a real one out of the history.
+#
+# It needs no secret of your own: GitHub supplies each run with the token it uses to open
+# issues and save state. With a private copy of the tool, the second checkout needs a token
+# that can read it.
+#
+# Runs on GitHub's machines, outside your DNS provider on purpose: the thing doing the
+# watching shouldn't depend on the thing being watched.
+on:
+  push:                     # a config change shows on the dashboard within minutes
+    branches: [main]
+    paths:
+      - <CONFIG-PATH>       # the run's own state commits touch only state/ and DASHBOARD.md
+  schedule:
+    - cron: "<MINUTE> <HOUR> * * *"   # daily, in UTC
+  workflow_dispatch:
+    inputs:
+      seed_fault:
+        description: "Domain to seed a fault for, to prove alerts arrive. Saves no state or dashboard. Leave empty for a normal run."
+        required: false
+        default: ""
+      relearn:
+        description: "Domain whose learned baseline this run replaces with what it finds. Leave empty for a normal run."
+        required: false
+        default: ""
+
+permissions:
+  contents: write   # to save the state file back to the repository
+  issues: write     # to open and update alert issues
+
+# One run at a time. A run that arrives while another is going waits its turn: queue: max keeps
+# every waiting run, where the default would cancel a waiting run when the next one arrives.
+concurrency:
+  group: domain-watch
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30   # the run itself stops starting domains at 20 minutes
+    steps:
+      # Your repository. The branch as it is when this run starts, not the commit that triggered
+      # it: a run that waited behind another must start from that run's saved state, or its own
+      # save conflicts.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+      # The tool, beside it. Nothing from this folder is committed to your repository.
+      - uses: actions/checkout@v7
+        with:
+          repository: <TOOL-REPOSITORY>
+          ref: <TOOL-VERSION>
+          path: .domain-watch
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Run the watch
+        env:
+          PYTHONPATH: .domain-watch
+          DW_CONFIG: <CONFIG-PATH>
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SEED_FAULT: ${{ github.event.inputs.seed_fault }}
+          RELEARN: ${{ github.event.inputs.relearn }}
+          DW_DASHBOARD: DASHBOARD.md   # also written to this run's summary page
+        run: python -m domainwatch run --seed-fault "$SEED_FAULT" --relearn "$RELEARN"
+
+      - name: Save state
+        run: |
+          git config user.name "domain-watch"
+          git config user.email "<COMMIT-EMAIL>"
+          git add state/state.json
+          if [ -f DASHBOARD.md ]; then git add DASHBOARD.md; fi
+          if git diff --cached --quiet; then
+            echo "state unchanged"
+          else
+            git commit -m "domain-watch state $(date -u +%F)"
+            git pull --rebase
+            git push
+          fi
