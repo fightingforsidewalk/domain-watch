@@ -1,6 +1,6 @@
 # domain-watch dashboard
 
-Written by domain-watch 1.1.0 at 2026-11-04 06:17 UTC, from public data only. This run took 28 s and read certificates for 6 of 6 domains; Cert Spotter has 10 of its 10 keyless queries left this hour.
+Written by domain-watch 1.1.1 at 2026-11-04 06:17 UTC, from public data only. This run took 28 s and read certificates for 6 of 6 domains; Cert Spotter has 10 of its 10 keyless queries left this hour.
 
 Open digests: [live digest #1](https://github.com/owner/repo/issues/1) · [parked digest #2](https://github.com/owner/repo/issues/2)
 

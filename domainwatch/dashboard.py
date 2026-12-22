@@ -5,7 +5,8 @@ under it each of those domains' fields in a <details> section, open for live dom
 collapsed for the others: what was expected (and why: pinned in the config, a standard, or
 learned on first sight), what this run found, and the status. A warning or failure that no
 field's row shows (a source that didn't answer, say) gets a row of its own, so the counts in a
-summary are counts of rows a reader can find (see rows). GitHub strips colour styling, so a
+summary are counts of rows a reader can find (see rows), and a domain's dot and its place in
+its table follow those same rows (see worst). GitHub strips colour styling, so a
 status is an emoji dot with its word beside it, for screen readers and for search. Every value
 from outside arrives already made safe by model.code(), so nothing a DNS record or a registry
 says can turn into a link, an image or a broken table here."""
@@ -134,10 +135,12 @@ def mail_cell(rep: Report) -> str:
 
 
 def rank(rep: Report) -> int:
-    """Expiry failures first, then other failures, then warnings, then the rest."""
-    if any(f.check == "expiry" for f in rep.of(FAIL)):
+    """Expiry failures first, then other failures, then warnings, then the rest: by the rows
+    shown for the domain, as its dot is (see worst), so a table's order agrees with its dots."""
+    if any(f.check == "expiry" for f in rep.of(FAIL)) or any(
+            f.name == "Registration expiry" and f.status == FAIL for f in rep.fields):
         return 0
-    return 1 if rep.of(FAIL) else 2 if rep.of(WARN) else 3
+    return {FAIL: 1, WARN: 2}.get(worst(rep), 3)
 
 
 def expiring(cfg: Config, by_domain: Dict[str, Report]) -> List[Tuple[Report, str, str, int, str]]:
@@ -161,13 +164,16 @@ def expiry_of(rep: Report) -> Optional[Tuple[str, int, str]]:
 
 
 def worst(rep: Report) -> str:
-    """The domain's dot: any failure, else any warning, else any field unseen, else any learned.
-    A Certificates field that is unknown or learned only because the logs couldn't be read this
-    run doesn't count: the owner can't fix an outage. Every other field counts as it always has."""
-    if rep.of(FAIL):
-        return FAIL
-    if rep.of(WARN):
-        return WARN
+    """The domain's dot: the worst status among the rows shown for it (see rows). Any row that
+    says fail, else any that says warn, else any field unseen, else any learned. So the dot is
+    red whenever the Fail count beside it isn't 0, whether the failure was found this run or is
+    a Certificates row carried from an earlier one. A Certificates field that is unknown or
+    learned only because the logs couldn't be read this run doesn't count: the owner can't fix
+    an outage. Every other row counts."""
+    shown = [f.status for f in rows(rep)]
+    for status in (FAIL, WARN):
+        if status in shown:
+            return status
     counted = [f for f in rep.fields if not (f.name == "Certificates" and f.outage)]
     for status in (UNKNOWN, LEARNED):
         if any(f.status == status for f in counted):

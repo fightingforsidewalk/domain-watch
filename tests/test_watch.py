@@ -1882,6 +1882,66 @@ class TestOutageDot(DashboardBase):
         self.assertEqual(worst(rep(("Certificates", "unknown", True), ("Registrar", "learned", False))), "learned")
 
 
+class TestDotFollowsRows(PortfolioBase):
+    """A domain's dot, its Status cell and its place in its table follow the worst row shown for
+    it, so a Fail count that isn't 0 never sits beside a dot that isn't red."""
+    PARKED = [f"p{i}.example.com" for i in range(10)]
+
+    def summary_dot(self, domain):
+        return re.search(rf"<summary>(\S+) <b>{re.escape(domain)}</b>", self.md()).group(1)
+
+    def test_a_parked_certificates_row_carried_as_fail_keeps_the_dot_red(self):
+        """Parked certificate checks take turns. A certificate turns up for a parked domain: the
+        run that reads it fails, and the runs between its turns carry the row, still saying fail,
+        with no failure found. Before 1.1.1 those runs showed "1 fail" beside a green dot."""
+        from test_samples import check_dots_follow_rows
+        for d in self.PARKED:                          # ten more parked domains, all in order
+            self.add(d, "parked")
+            self.net.add_dns(parked_dns(d))
+            self.net.rdap[d] = rdap_body()
+        self.baseline()
+        carried, added = 0, False
+        for i in range(1, 17):
+            res = self.run_watch(now=NOW + i * DAY)
+            found, status = self.row(P, "Certificates")[2:]
+            if not added and "not checked yet" not in found:                    # its first turn has come:
+                when = (NOW + i * DAY + dt.timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%S")
+                self.net.certs[P] = [cert(200, P, not_before=when)]             # now a certificate turns up
+                added = True
+            if status != "🔴 fail" or self.report(res, P).of("fail"):
+                continue                               # not read yet, or the run that read it
+            carried += 1
+            self.assertIn("last checked", found)                                # carried, and says so
+            self.assertEqual(self.summary_dot(P), "🔴")
+            self.assertRegex(self.md(), r"\| 🔴 fail \| \[parked\.example\.com\]\(#parkedexamplecom\) \| \S+ \S+ \| 🔴 fail \| 1 \| 0 \|")
+            table = self.md().split("## Parked (11)\n\n")[1].split("\n\n")[0].splitlines()
+            self.assertIn(f"[{P}]", table[2])                                   # first in its table, before p0
+            check_dots_follow_rows(self, self.md())
+        self.assertGreater(carried, 0, "no run carried the failed row: the case this test is for never happened")
+
+    def test_the_dot_is_the_worst_row_whatever_the_findings_say(self):
+        from domainwatch.dashboard import rank, worst
+        from domainwatch.model import Report
+
+        def rep(*fields, findings=()):
+            r = Report("x.example.com")
+            r.observe("Transfer lock", "`on`", "`on`", "ok", "standard")
+            for name, status in fields:
+                r.observe(name, "`e`", "`f`", status, "standard", as_of="2026-10-01")
+            for check, level in findings:
+                r.add(check, level, "said so", key=check)
+            return r
+        self.assertEqual(worst(rep(("Certificates", "fail"))), "fail")          # a row, and no finding
+        self.assertEqual(rank(rep(("Certificates", "fail"))), 1)
+        self.assertEqual(worst(rep(("Certificates", "warn"))), "warn")
+        self.assertEqual(rank(rep(("Certificates", "warn"))), 2)
+        self.assertEqual(worst(rep(("Certificates", "warn"), ("@ CAA", "fail"))), "fail")
+        self.assertEqual(rank(rep(("Registration expiry", "fail"))), 0)         # expiry failures still first
+        self.assertEqual(worst(rep(findings=[("registry", "warn")])), "warn")   # a finding with a row of its own
+        self.assertEqual(worst(rep(findings=[("watch", "fail")])), "fail")
+        self.assertEqual((worst(rep()), rank(rep())), ("ok", 3))
+
+
 class TestRegistrationProfile(PortfolioBase):
     """A domain listed for sale: the marketplace controls its DNS, so only its registration is watched."""
     R = "forsale.example.com"

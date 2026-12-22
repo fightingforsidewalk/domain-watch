@@ -12,8 +12,10 @@ To write the samples again after a change that is meant, from the repository roo
 
 Then read the diff: it is what every adopter's dashboard and digest will now look like.
 
-The same scenario holds two more things. Every count in a dashboard summary is a count of rows
-a reader can find in that domain's details. And the state file is still the one 1.0.0 wrote:
+The same scenario holds three more things. Every count in a dashboard summary is a count of rows
+a reader can find in that domain's details. Every domain's dot is the worst status among those
+rows, on the sample and on the day after it, when a failed Certificates row is carried from the
+run before. And the state file is still the one 1.0.0 wrote:
 tests/fixtures/ keeps the state 1.0.0 saved after the second and third of these runs, and the
 watch must save the same bytes, and pick up from the 1.0.0 file as if it were its own.
 
@@ -136,10 +138,13 @@ def render():
     return play()[0]
 
 
-def play(state_for_day_three=None):
+def play(state_for_day_three=None, day_four=False):
     """The three runs. Returns the two samples, the last run's reports, and the state file as
     saved after the second run and after the third. state_for_day_three: text put in place of
-    the state file before the third run, to start that run from a state another version saved."""
+    the state file before the third run, to start that run from a state another version saved.
+    day_four: one more run, the day after the samples, in which no certificate log can be read
+    (crt.sh is down and Cert Spotter's hourly allowance is spent), so every Certificates row is
+    carried from day three. What comes back is then that run's dashboard, digest and reports."""
     tmp = Path(tempfile.mkdtemp(prefix="dw-samples-"))
     env = dict(os.environ)
     pacing = (ct.RETRY_PAUSE, rdap_mod.HOST_GAP, rdap_mod.FALLBACK_GAP, rdap_mod.HOST_GAPS, rdap_mod.BACKOFF)
@@ -176,6 +181,13 @@ def play(state_for_day_three=None):
         net.rdap_429[SILENT] = 9
         res = run(FIRST_RUN + 2 * DAY)
         saved[3] = state.read_text(encoding="utf-8")
+        if day_four:
+            now = FIRST_RUN + 3 * DAY
+            held = json.loads(saved[3])
+            held["certspotter"] = [now.isoformat(timespec="seconds")] * 10    # the hour's queries all used
+            state.write_text(json.dumps(held), encoding="utf-8")
+            net.down.add("crt.sh")
+            res = run(now)
 
         bodies = {i["title"]: i["body"] for i in net.gh_issues if i["state"] == "open"}
         return ({DASHBOARD: dash.read_text(encoding="utf-8"),
@@ -218,6 +230,57 @@ def tally(md):
             cells(line)[1].split(" ", 1)[1] for line in section.splitlines()
             if line.startswith("|") and not line.startswith(("| Field |", "|---")))
     return out
+
+
+ORDER = ("fail", "warn", "unknown", "learned", "ok")      # worst first; n/a and off count as ok
+
+
+def dots(md):
+    """Read a dashboard back as a reader would. For each domain: the status its summary table
+    row opens with, the dot its details summary opens with, and the worst status among the rows
+    of its details. A Certificates row that is unknown or learned and says the logs weren't
+    read this run is left out of the worst, as the legend says it is."""
+    cells = lambda line: [c.strip() for c in re.split(r"(?<!\\)\|", line)[1:-1]]
+    out, head = {}, []
+    for line in md.split("## Live details")[0].split("## Parked details")[0].splitlines():
+        if line.startswith("| Status | Domain |"):
+            head = cells(line)
+        elif line.startswith("|") and "Fail" in head and not line.startswith("|---"):
+            row = dict(zip(head, cells(line)))
+            out[re.match(r"\[([^\]]+)\]", row["Domain"]).group(1)] = {"table": row["Status"]}
+        elif not line.startswith("|"):
+            head = []
+    for m in re.finditer(r"<summary>(\S+) <b>([^<]+)</b> · [a-z]+ · [^<]*</summary>\n(.*?)\n</details>", md, re.S):
+        dot, domain, section = m.groups()
+        seen = set()
+        for line in section.splitlines():
+            if line.startswith("|") and not line.startswith(("| Field |", "|---")):
+                name, status, _, found = cells(line)
+                word = status.split(" ", 1)[1]
+                if name == "Certificates" and word in ("unknown", "learned") and "not checked this run" in found:
+                    continue
+                seen.add(word if word in ORDER else "ok")
+        entry = out.setdefault(domain, {})
+        entry["dot"], entry["rows"] = dot, seen
+        entry["worst"] = next((s for s in ORDER if s in seen), "unknown")
+    return out
+
+
+def check_dots_follow_rows(case, md):
+    """Every domain's dot, in its table and on its details, is the worst status among its rows."""
+    from domainwatch.dashboard import DOT
+    seen = dots(md)
+    case.assertTrue(seen)
+    for domain, entry in seen.items():
+        with case.subTest(domain=domain):
+            case.assertIn("worst", entry, f"{domain} has no details section")
+            case.assertIn("table", entry, f"{domain} has no summary table row")
+            worst = entry["worst"]
+            case.assertEqual(entry["table"], f"{DOT[worst]} {worst}",
+                             f"{domain}: the table says {entry['table']}, its worst row says {worst}")
+            case.assertEqual(entry["dot"], DOT[worst],
+                             f"{domain}: the details open with {entry['dot']}, the worst row says {worst}")
+    return seen
 
 
 def check_counts_are_rows(case, md):
@@ -263,6 +326,27 @@ class TestSamples(unittest.TestCase):
                 self.assertGreaterEqual(seen[rep.subject]["rows"][level], len(rep.of(level)), (rep.subject, level))
         self.assertEqual(seen[SILENT]["summary"]["warn"], 1)     # the registry that didn't answer: one warning,
         self.assertEqual(seen[SILENT]["rows"]["warn"], 1)        # and one row that says so
+
+    def test_every_sample_domains_dot_is_its_worst_row(self):
+        seen = check_dots_follow_rows(self, DASHBOARD.read_text(encoding="utf-8"))
+        self.assertEqual(sorted(seen), sorted((HEALTHY, RENEW, NEWCERT, PARKED, MOVED, SILENT)))
+
+    def test_the_day_after_a_carried_failure_still_has_a_red_dot(self):
+        """The day after the samples no certificate log can be read, so the Certificates row that
+        failed on day three is carried: no failure is found this run, and the row still says
+        fail. The dot beside "1 fail" is red, and the domain is still first in its table."""
+        texts, reports, _ = play(day_four=True)
+        md = texts[DASHBOARD]
+        rep = next(r for r in reports if r.subject == NEWCERT)
+        self.assertEqual(rep.of("fail"), [])                     # nothing failed this run
+        seen = check_dots_follow_rows(self, md)
+        self.assertEqual(sorted(seen), sorted((HEALTHY, RENEW, NEWCERT, PARKED, MOVED, SILENT)))
+        self.assertEqual(seen[NEWCERT]["worst"], "fail")         # the carried row
+        self.assertIn(f"<summary>🔴 <b>{NEWCERT}</b> · live · 1 fail, 0 warn</summary>", md)
+        live = md.split("## Live (3)")[1].split("## Parked")[0]
+        self.assertLess(live.index(f"[{NEWCERT}]"), live.index(f"[{RENEW}]"))     # failures before warnings
+        self.assertEqual(seen[HEALTHY]["worst"], "ok")           # a carried row that is ok keeps its green
+        check_counts_are_rows(self, md)
 
     def test_the_state_file_is_the_one_1_0_0_wrote(self):
         """The fixtures are the state 1.0.0 saved after the second and the third run of this
