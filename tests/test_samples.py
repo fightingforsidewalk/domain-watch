@@ -12,12 +12,20 @@ To write the samples again after a change that is meant, from the repository roo
 
 Then read the diff: it is what every adopter's dashboard and digest will now look like.
 
+The same scenario holds two more things. Every count in a dashboard summary is a count of rows
+a reader can find in that domain's details. And the state file is still the one 1.0.0 wrote:
+tests/fixtures/ keeps the state 1.0.0 saved after the second and third of these runs, and the
+watch must save the same bytes, and pick up from the 1.0.0 file as if it were its own.
+
 Every name in the scenario is reserved (example.com, example.net, example.org, and names under
 .test), so nothing here can be anyone's real domain. Nothing touches the network."""
+import collections
 import contextlib
 import datetime as dt
 import io
+import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -38,6 +46,8 @@ EXAMPLES = HERE.parent / "examples"
 DASHBOARD = EXAMPLES / "DASHBOARD.example.md"
 DIGEST = EXAMPLES / "digest.example.md"
 REGENERATE = "python3 tests/test_samples.py --write"
+STATE_1_0_0 = {2: HERE / "fixtures" / "state-1.0.0-day2.json",     # as 1.0.0 saved it after the second run
+               3: HERE / "fixtures" / "state-1.0.0-day3.json"}     # and after the third
 
 # The portfolio: three live domains and three parked ones.
 HEALTHY, RENEW, NEWCERT = "example.com", "example.net", "example.org"
@@ -123,6 +133,13 @@ def scenario():
 def render():
     """Three daily runs. Returns what each sample file should hold: the dashboard as the last
     run wrote it, and the live digest's issue body as the last run left it."""
+    return play()[0]
+
+
+def play(state_for_day_three=None):
+    """The three runs. Returns the two samples, the last run's reports, and the state file as
+    saved after the second run and after the third. state_for_day_three: text put in place of
+    the state file before the third run, to start that run from a state another version saved."""
     tmp = Path(tempfile.mkdtemp(prefix="dw-samples-"))
     env = dict(os.environ)
     pacing = (ct.RETRY_PAUSE, rdap_mod.HOST_GAP, rdap_mod.FALLBACK_GAP, rdap_mod.HOST_GAPS, rdap_mod.BACKOFF)
@@ -136,28 +153,34 @@ def render():
         ct.RETRY_PAUSE = 0                                 # no pacing pauses: nothing real is being spared
         rdap_mod.HOST_GAP = rdap_mod.FALLBACK_GAP = 0
         rdap_mod.HOST_GAPS, rdap_mod.BACKOFF = {}, (0, 0)
-        net = scenario()
+        net, state = scenario(), tmp / "state.json"
 
         def run(now):
             with contextlib.redirect_stdout(io.StringIO()) as out, mock.patch.object(runner, "time", Clock()):
                 res = runner.run(str(config), fetch=net, now=now)
             if res.exit_code:
                 raise AssertionError(f"the sample run failed:\n{out.getvalue()}")
+            return res
 
         run(FIRST_RUN)                                     # day one: everything is learned
         # Day two: someone moves a parked domain's nameservers, at the registry and in DNS.
         net.rdap[MOVED] = rdap_body(ns=ELSEWHERE, last_changed="2026-11-02T21:40:00Z")
         net.set_dns(MOVED, "NS", [n + "." for n in ELSEWHERE])
         run(FIRST_RUN + DAY)
+        saved = {2: state.read_text(encoding="utf-8")}
+        if state_for_day_three is not None:
+            state.write_text(state_for_day_three, encoding="utf-8")
         # Day three: a certificate from an authority nobody chose, and a registry that won't answer.
         net.certs[NEWCERT].append(cert(4207, NEWCERT, issuer="Example CA", cn="Example CA 1",
                                        not_before="2026-11-03T14:05:00"))
         net.rdap_429[SILENT] = 9
-        run(FIRST_RUN + 2 * DAY)
+        res = run(FIRST_RUN + 2 * DAY)
+        saved[3] = state.read_text(encoding="utf-8")
 
         bodies = {i["title"]: i["body"] for i in net.gh_issues if i["state"] == "open"}
-        return {DASHBOARD: dash.read_text(encoding="utf-8"),
-                DIGEST: bodies["domain-watch: live digest"] + "\n"}    # an issue body has no last newline; a file does
+        return ({DASHBOARD: dash.read_text(encoding="utf-8"),
+                 DIGEST: bodies["domain-watch: live digest"] + "\n"},    # an issue body has no last newline; a file does
+                res.reports, saved)
     finally:
         ct.RETRY_PAUSE, rdap_mod.HOST_GAP, rdap_mod.FALLBACK_GAP, rdap_mod.HOST_GAPS, rdap_mod.BACKOFF = pacing
         os.environ.clear()
@@ -170,6 +193,48 @@ def write():
     for path, text in render().items():
         path.write_text(text, encoding="utf-8")
         print(f"wrote {path.relative_to(HERE.parent)}")
+
+
+def tally(md):
+    """Read a dashboard back as a reader would. For each domain: the counts its details summary
+    gives ("0 fail, 1 warn, 6 unknown"), the Fail and Warn numbers in its summary table row, and
+    how many rows of its details table carry each status word."""
+    cells = lambda line: [c.strip() for c in re.split(r"(?<!\\)\|", line)[1:-1]]
+    out, head = {}, []
+    for line in md.split("## Live details")[0].split("## Parked details")[0].splitlines():
+        if line.startswith("| Status | Domain |"):
+            head = cells(line)
+        elif line.startswith("|") and "Fail" in head and not line.startswith("|---"):
+            row = dict(zip(head, cells(line)))
+            domain = re.match(r"\[([^\]]+)\]", row["Domain"]).group(1)
+            out[domain] = {"table": {"fail": int(row["Fail"]), "warn": int(row["Warn"])}}
+        elif not line.startswith("|"):
+            head = []
+    for m in re.finditer(r"<summary>\S+ <b>([^<]+)</b> · [a-z]+ · ([^<]*)</summary>\n(.*?)\n</details>", md, re.S):
+        domain, said, section = m.groups()
+        entry = out.setdefault(domain, {})
+        entry["summary"] = {word: int(n) for n, word in re.findall(r"(\d+) ([a-z]+)", said)}
+        entry["rows"] = collections.Counter(
+            cells(line)[1].split(" ", 1)[1] for line in section.splitlines()
+            if line.startswith("|") and not line.startswith(("| Field |", "|---")))
+    return out
+
+
+def check_counts_are_rows(case, md):
+    """Every number a summary gives is the number of rows with that status in the domain's details."""
+    seen = tally(md)
+    case.assertTrue(seen)
+    for domain, entry in seen.items():
+        with case.subTest(domain=domain):
+            case.assertIn("summary", entry, f"{domain} has no details section")
+            case.assertIn("table", entry, f"{domain} has no summary table row")
+            for status, n in entry["summary"].items():
+                case.assertEqual(n, entry["rows"][status],
+                                 f"{domain}: the summary says {n} {status}, its details show {entry['rows'][status]}")
+            for status, n in entry["table"].items():
+                case.assertEqual(n, entry["rows"][status],
+                                 f"{domain}: the table says {n} {status}, its details show {entry['rows'][status]}")
+    return seen
 
 
 class TestSamples(unittest.TestCase):
@@ -188,6 +253,34 @@ class TestSamples(unittest.TestCase):
 
     def test_two_renders_are_the_same(self):
         self.assertEqual(render(), render())           # nothing in a sample depends on when it was made
+
+    def test_every_count_in_a_summary_is_a_count_of_rows_in_that_domains_details(self):
+        texts, reports, _ = play()
+        seen = check_counts_are_rows(self, texts[DASHBOARD])
+        self.assertEqual(sorted(seen), sorted((HEALTHY, RENEW, NEWCERT, PARKED, MOVED, SILENT)))
+        for rep in reports:                            # and no failure or warning the run found is left without one
+            for level in ("fail", "warn"):
+                self.assertGreaterEqual(seen[rep.subject]["rows"][level], len(rep.of(level)), (rep.subject, level))
+        self.assertEqual(seen[SILENT]["summary"]["warn"], 1)     # the registry that didn't answer: one warning,
+        self.assertEqual(seen[SILENT]["rows"]["warn"], 1)        # and one row that says so
+
+    def test_the_state_file_is_the_one_1_0_0_wrote(self):
+        """The fixtures are the state 1.0.0 saved after the second and the third run of this
+        scenario. This version saves the same bytes, so the format hasn't moved."""
+        _, _, saved = play()
+        for day, path in STATE_1_0_0.items():
+            with self.subTest(day=day):
+                self.assertEqual(saved[day], path.read_text(encoding="utf-8"))
+
+    def test_a_state_file_from_1_0_0_loads_and_renders(self):
+        """The third run starts from the file 1.0.0 left after the second. It loads as it is,
+        the dashboard comes out as the committed sample, and what is saved is what 1.0.0 saved."""
+        from domainwatch import state as state_mod
+        old = STATE_1_0_0[2].read_text(encoding="utf-8")
+        self.assertEqual(state_mod.load(f"file:{STATE_1_0_0[2]}"), json.loads(old))     # loaded unchanged
+        texts, _, saved = play(state_for_day_three=old)
+        self.assertEqual(texts[DASHBOARD], DASHBOARD.read_text(encoding="utf-8"))
+        self.assertEqual(saved[3], STATE_1_0_0[3].read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

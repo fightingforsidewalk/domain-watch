@@ -656,11 +656,210 @@ class TestDashboardLayout(unittest.TestCase):
         doms = [("a.example.com", "live", self.rep("a.example.com", fails=2, warns=1)), ("b.example.org", "parked", self.rep("b.example.org", days=None))]
         md = self.render(doms)
         self.assertEqual(md.count("<details open>"), 1)                     # the live domain: open
+        md = md.split("</details>", 1)[1]                                   # past the header's "How to read this"
         self.assertEqual(md.count("<details>"), 1)                          # the parked one: collapsed
         self.assertEqual(md.count("</details>"), 2)
         self.assertIn('<a name="aexamplecom"></a>\n<details open>\n<summary>🔴 <b>a.example.com</b> · live · 2 fail, 1 warn</summary>\n\n', md)
         self.assertIn("<summary>🟢 <b>b.example.org</b> · parked · 0 fail, 0 warn</summary>\n\n", md)
         self.assertIn("| 🟢 ok | [b.example.org](#bexampleorg) | ⚪ unknown | ⚪ unknown | 0 | 0 | unknown | none |", md)          # no expiry seen: days unknown
+
+
+class TestHeader(unittest.TestCase):
+    """The top of the page: a sentence or two for the run, the open digests on a line of their
+    own, and the legend as a list, folded away under "How to read this"."""
+    NOTE = "This run took 28 s and read certificates for 6 of 6 domains."
+    DIGESTS = [("live digest", 1, "https://github.com/owner/repo/issues/1"), ("parked digest", 2, "not-a-link")]
+
+    def header(self, **kw):
+        from domainwatch import dashboard
+        from domainwatch.config import Config, Expected, Settings
+        from domainwatch.model import Report
+        md = dashboard.render(Config(Settings(), [Expected("a.example.com", "live")]), [Report("a.example.com")], {}, NOW, **kw)
+        return md.split("## Live (1)")[0].strip().split("\n\n")
+
+    def test_the_run_the_digests_and_the_legend_are_three_separate_things(self):
+        from domainwatch import __version__, dashboard
+        title, run, digests, *legend = self.header(note=self.NOTE, digests=self.DIGESTS)
+        self.assertEqual(title, "# domain-watch dashboard")
+        self.assertEqual(run, f"Written by domain-watch {__version__} at 2026-10-06 12:00 UTC, from public data only. {self.NOTE}")
+        self.assertEqual(digests, "Open digests: [live digest #1](https://github.com/owner/repo/issues/1) · parked digest #2")
+        self.assertEqual(legend[0], "<details>\n<summary>How to read this</summary>")      # collapsed: no "open"
+        self.assertEqual(legend[1].splitlines(), [f"- {line}" for line in dashboard.LEGEND])
+        self.assertEqual(legend[2:], ["</details>"])
+        for part in (run, digests):                                       # the legend is nowhere but in its block
+            self.assertNotIn("🔴", part)
+            self.assertNotIn("learned", part)
+
+    def test_the_legend_is_a_short_list_one_status_to_a_line(self):
+        from domainwatch import dashboard
+        lines = self.header()[3].splitlines()
+        self.assertEqual(len(lines), len(dashboard.LEGEND))
+        for dot, word in (("🔴", "fail"), ("🟡", "warn"), ("🟢", "ok"), ("🔵", "learned"), ("⚪", "unknown"),
+                          ("➖", "n/a"), ("➖", "off (optional)")):
+            self.assertEqual(sum(1 for line in lines if line.startswith(f"- {dot} {word}")), 1, word)
+        self.assertTrue(all(len(line) < 160 for line in lines))
+
+    def test_no_digests_line_without_an_open_digest_and_no_note_without_one(self):
+        from domainwatch import __version__
+        parts = self.header()
+        self.assertEqual(parts[1], f"Written by domain-watch {__version__} at 2026-10-06 12:00 UTC, from public data only.")
+        self.assertEqual(parts[2], "<details>\n<summary>How to read this</summary>")
+        self.assertNotIn("Open digests", "\n".join(parts))
+
+
+class TestEveryCountHasItsRows(DashboardBase):
+    """A warning or failure that no field's row shows gets a row of its own, named for what
+    happened, so every count in a summary is a count of rows in that domain's details."""
+
+    def rows(self, domain, status):
+        """The field names of the domain's rows with this status, in page order."""
+        cells = [[c.strip() for c in re.split(r"(?<!\\)\|", line)[1:-1]] for line in self.section(domain).splitlines()
+                 if line.startswith("|") and not line.startswith(("| Field |", "|---"))]
+        return [c[0] for c in cells if c[1].split(" ", 1)[1] == status]
+
+    def counts_hold(self, res=None):
+        from test_samples import check_counts_are_rows
+        seen = check_counts_are_rows(self, self.md())
+        for rep in (res.reports if res else []):       # no failure or warning the run found is left without a row
+            for level in ("fail", "warn"):
+                self.assertGreaterEqual(seen[rep.subject]["rows"][level], len(rep.of(level)), (rep.subject, level))
+        return seen
+
+    def test_all_clear_has_no_rows_of_its_own(self):
+        self.baseline()
+        res = self.run_watch(now=NOW + dt.timedelta(days=1))
+        self.counts_hold(res)
+        self.assertNotIn("did not answer", self.md())
+        self.assertNotIn("another finding", self.md())
+        self.assertNotIn("Other finding", self.md())
+
+    def test_a_registry_that_did_not_answer_has_a_row_saying_so(self):
+        self.baseline()
+        self.net.rdap_429[P] = 9
+        res = self.run_watch(now=NOW + dt.timedelta(days=1))
+        self.assertEqual([f.key for f in self.report(res, P).of("warn")], ["registry-unreachable"])
+        self.assertEqual(self.rows(P, "warn"), ["Registry did not answer"])
+        name, expected, found, status = self.row(P, "Registry did not answer")
+        self.assertEqual(status, "🟡 warn")
+        self.assertEqual(expected, "an answer from the domain's registry (its RDAP service)")
+        self.assertRegex(found, r"^`registry lookup failed \(.*429.*\); registry checks skipped this run`$")
+        self.assertIn("· parked · 0 fail, 1 warn, 6 unknown</summary>", self.md())
+        self.assertEqual(self.row(P, "Registrar")[3], "⚪ unknown")           # the fields it explains stay unknown
+        self.counts_hold(res)
+
+    def test_dns_lookups_that_got_no_answer_each_have_a_row(self):
+        self.baseline()
+        self.net.down.update({"cloudflare", "google"})
+        res = self.run_watch(now=NOW + dt.timedelta(days=1))
+        warns = self.report(res, P).of("warn")
+        self.assertTrue(warns and all(f.key.split(":")[0] in ("dns-unreachable", "dnssec-unreachable") for f in warns))
+        names = self.rows(P, "warn")
+        self.assertEqual(len(names), len(warns))
+        self.assertIn(f"DNS did not answer: `{P} MX`", names)
+        self.assertIn(f"DNS did not answer: `_dmarc.{P} TXT`", names)
+        self.assertIn("DNSSEC test did not answer", names)
+        self.assertEqual(self.row(P, "DNSSEC test did not answer")[1], "an answer from at least one of the two public DNS resolvers")
+        self.counts_hold(res)
+
+    def test_resolvers_that_disagree_have_a_row(self):
+        self.baseline()
+        self.net.set_dns(P, "TXT", ['"v=spf1 -all"', '"extra"'], resolver="google")
+        res = self.run_watch(now=NOW + dt.timedelta(days=1))
+        self.assertEqual([f.key for f in self.report(res, P).of("warn")], [f"dns-disagree:{P}:TXT"])
+        self.assertEqual(self.rows(P, "warn"), [f"DNS resolvers disagree: `{P} TXT`"])
+        self.assertEqual(self.row(P, f"DNS resolvers disagree: `{P} TXT`")[1], "the same answer from both public DNS resolvers")
+        self.counts_hold(res)
+
+    def test_a_second_finding_on_one_field_has_a_row(self):
+        self.baseline()
+        self.net.certs[L] += [cert(201, L, issuer="Example CA", not_before="2026-10-07T01:00:00"),
+                              cert(202, L, issuer="Example CA", not_before="2026-10-07T02:00:00")]
+        res = self.run_watch(now=NOW + dt.timedelta(days=1))
+        self.assertEqual(len(self.report(res, L).of("fail")), 2)
+        self.assertEqual(self.rows(L, "fail"), ["Certificates: another finding", "Certificates"])
+        self.assertIn("another finding | 🔴 fail | no failure | `new certificate from an unexpected issuer, Example CA", self.section(L))
+        self.assertIn("· live · 2 fail, 0 warn</summary>", self.md())
+        self.counts_hold(res)
+
+    def test_a_warning_on_a_field_whose_row_says_fail_has_a_row(self):
+        self.baseline()
+        self.net.set_dns(P, "CAA", ['0 issue "letsencrypt.org"', '0 iodef "mailto:security@example.com"'])
+        res = self.run_watch(now=NOW + dt.timedelta(days=1))
+        self.assertEqual(sorted(f.key.split(":")[0] for f in self.report(res, P).of("fail", "warn")), ["caa", "caa-extras"])
+        self.assertEqual(self.rows(P, "fail"), ["@ CAA"])
+        self.assertEqual(self.rows(P, "warn"), ["@ CAA: another finding"])
+        self.assertEqual(self.row(P, "@ CAA: another finding")[1], "no warning")
+        self.counts_hold(res)
+
+    def test_the_watchs_own_error_has_a_row(self):
+        from unittest import mock
+        self.baseline()
+        with mock.patch.object(runner, "check_domain", side_effect=RuntimeError("boom")):
+            res = self.run_watch(now=NOW + dt.timedelta(days=1))
+        section = self.section(P)
+        self.assertIn("so none of its fields are shown.", section)
+        self.assertEqual(self.rows(P, "fail"), ["The watch's own error"])
+        self.assertIn("| 🔴 fail | every check to run | `the watch hit an unexpected error checking this domain (RuntimeError); "
+                      "see the run log` |", section)
+        seen = self.counts_hold(res)
+        self.assertEqual(seen[P]["table"], {"fail": 1, "warn": 0})
+        self.assertEqual(seen[P]["summary"], {})                              # its summary line says "error"
+
+    def test_a_failure_its_field_shows_gets_no_second_row(self):
+        """One thing broken at a time, on each profile: the field's own row is the only one."""
+        breaks = {
+            "transfer lock": lambda: self.net.rdap.update({P: rdap_body(status=("active",))}),
+            "registrar": lambda: self.net.rdap.update({P: rdap_body(registrar="Other Registrar LLC", iana="4242")}),
+            "nameservers": lambda: self.net.rdap.update({L: rdap_body(ns=("ns1.elsewhere.test", "ns2.elsewhere.test"))}),
+            "expiry": lambda: self.net.rdap.update({L: rdap_body(expiry="2026-11-20T00:00:00Z")}),
+            "parked mx": lambda: self.net.set_dns(P, "MX", ["10 mail.provider.test."]),
+            "parked spf": lambda: self.net.set_dns(P, "TXT", ['"v=spf1 +all"']),
+            "parked dmarc": lambda: self.net.set_dns(f"_dmarc.{P}", "TXT", ['"v=DMARC1; p=none"']),
+            "parked dkim": lambda: self.net.set_dns(f"domainwatch-probe._domainkey.{P}", "TXT", ['"v=DKIM1; p=abc"']),
+            "parked caa": lambda: self.net.set_dns(P, "CAA", ['0 issue "letsencrypt.org"']),
+            "pinned record": lambda: self.net.set_dns(f"www.{L}", "CNAME", ["elsewhere.pages.test."]),
+            "live dmarc": lambda: self.net.set_dns(f"_dmarc.{L}", "TXT", ['"v=DMARC1; p=none"']),
+            "live spf": lambda: self.net.set_dns(L, "TXT", ['"v=spf1 +all"']),
+            "live caa": lambda: self.net.set_dns(L, "CAA", ['0 issue "letsencrypt.org"', '0 issue "pki.goog"']),
+            "dnssec": lambda: self.net.ad.update({"google": False}),
+            "certificate": lambda: self.net.certs[L].append(cert(301, L, issuer="Example CA", not_before="2026-10-07T01:00:00")),
+            "certificate logs": lambda: self.net.down.update({"crt.sh", "api.certspotter.com"}),
+        }
+        for what, break_it in breaks.items():
+            with self.subTest(broken=what):
+                self.tearDown()
+                self.setUp()
+                self.baseline()
+                break_it()
+                broke = False
+                for day in (1, 2):                     # twice: a second miss of the logs is what warns
+                    res = self.run_watch(now=NOW + dt.timedelta(days=day))
+                    broke = broke or any(r.of("fail", "warn") for r in res.reports)
+                    self.assertNotIn("another finding", self.md())
+                    self.assertNotIn("Other finding", self.md())
+                    self.assertNotIn("did not answer", self.md())
+                    self.counts_hold(res)
+                self.assertTrue(broke, "nothing broke")
+
+    def test_a_check_this_page_does_not_know_still_gets_a_row(self):
+        from domainwatch import dashboard
+        from domainwatch.model import Report
+        r = Report("a.example.com")
+        r.observe("Transfer lock", "`on`", "`on`", "ok", "standard")
+        r.add("brand-new", "warn", "something a later version checks | with a pipe and a `tick`", key="brand-new")
+        shown = dashboard.rows(r)
+        self.assertEqual([(f.name, f.status, f.expected, f.found) for f in shown[:1]],
+                         [("Other finding: `brand-new`", "warn", "no warning",
+                           "`something a later version checks \\| with a pipe and a 'tick'`")])
+        self.assertEqual([f.name for f in r.fields], ["Transfer lock"])      # the report itself is left as it was
+        self.assertEqual(dashboard.count(r, "warn"), 1)
+
+    def test_a_row_of_its_own_never_carries_a_secret(self):
+        from domainwatch import dashboard
+        from domainwatch.model import Report
+        r = Report("a.example.com")
+        r.add("registry", "warn", "registry lookup failed (ghs_test_token_abcdefgh)", key="registry-unreachable")
+        self.assertEqual(dashboard.rows(r)[0].found, "`registry lookup failed ([redacted])`")
 
 
 class TestExpiringSoon(DashboardBase):
@@ -885,7 +1084,7 @@ class TestLiveStandards(DashboardBase):
         parked_details = md[md.index("## Parked details"):]
         self.assertIn(f"<b>{P}</b>", parked_details)
         self.assertNotIn("<details open>", parked_details.split("<summary>Full values")[0])
-        summaries = md[:md.index("## Live details")]
+        summaries = md[md.index("## Expiring soon"):md.index("## Live details")]
         self.assertNotIn("<details", summaries)                               # no domain section among the tables
         self.assertIn(f"[{L}](#shopexamplenet)", summaries)                          # and the links still jump
         self.assertIn('<a name="shopexamplenet"></a>', live_details)

@@ -11,4 +11,4 @@
 | 🔴 fail | example.org | live | certificates (new) | [dashboard](https://github.com/owner/repo/blob/main/DASHBOARD.md#exampleorg) |
 | 🟡 warn | example.net | live | expiry | [dashboard](https://github.com/owner/repo/blob/main/DASHBOARD.md#examplenet) |
 
-<sub>domain-watch 1.0.0 · updated every run, with a comment when the findings change · a domain leaves after 2 clean runs in a row · closes itself when nothing is listed</sub>
+<sub>domain-watch 1.1.0 · updated every run, with a comment when the findings change · a domain leaves after 2 clean runs in a row · closes itself when nothing is listed</sub>

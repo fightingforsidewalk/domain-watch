@@ -1,0 +1,828 @@
+{
+  "alerts": {
+    "digests": {
+      "live": {
+        "issue": 1,
+        "listed": {
+          "example.net": [
+            "expiry-warn"
+          ],
+          "example.org": [
+            "ct:106fc0ffee"
+          ]
+        },
+        "names": {
+          "ct:106fc0ffee": "certificates",
+          "expiry-warn": "expiry"
+        },
+        "open": true,
+        "url": "https://github.com/owner/repo/issues/1"
+      },
+      "parked": {
+        "issue": 2,
+        "listed": {
+          "old-campaign.test": [
+            "nameservers-dns",
+            "nameservers-registry"
+          ]
+        },
+        "names": {
+          "nameservers-dns": "nameservers",
+          "nameservers-registry": "nameservers"
+        },
+        "open": true,
+        "url": "https://github.com/owner/repo/issues/2"
+      }
+    }
+  },
+  "certspotter": [],
+  "domains": {
+    "example.com": {
+      "clean_dates": [
+        "2026-11-03",
+        "2026-11-04"
+      ],
+      "clean_runs": 3,
+      "ct_issuers": [
+        "Let's Encrypt"
+      ],
+      "ct_misses": 0,
+      "ct_read": "2026-11-04T06:17:00+00:00",
+      "ct_seen": {
+        "1005c0ffee": "2027-01-04T00:00:00Z"
+      },
+      "ct_since": "2026-11-02T06:17:00+00:00",
+      "fail_keys": [],
+      "last_changed": "2026-01-15T10:00:00Z",
+      "last_run": "2026-11-04T06:17:00+00:00",
+      "learned": {
+        "@ CAA": {
+          "at": "2026-11-02",
+          "value": [
+            "0 issue \"letsencrypt.org\""
+          ]
+        },
+        "@ MX": {
+          "at": "2026-11-02",
+          "value": [
+            "10 mail.provider.test."
+          ]
+        },
+        "@ TXT": {
+          "at": "2026-11-02",
+          "value": [
+            "v=spf1 include:mail.provider.test -all"
+          ]
+        },
+        "_dmarc TXT": {
+          "at": "2026-11-02",
+          "value": [
+            "v=DMARC1; p=reject; rua=mailto:dmarc@example.com"
+          ]
+        },
+        "dnssec": {
+          "at": "2026-11-02",
+          "value": "on"
+        }
+      },
+      "observed": {
+        "@ CAA": {
+          "at": "2026-11-04",
+          "found": "`0 issue \"letsencrypt.org\"`",
+          "status": "ok"
+        },
+        "@ MX": {
+          "at": "2026-11-04",
+          "found": "`10 mail.provider.test.`",
+          "status": "ok"
+        },
+        "@ TXT": {
+          "at": "2026-11-04",
+          "found": "`v=spf1 include:mail.provider.test -all`",
+          "status": "ok"
+        },
+        "CAA (standard)": {
+          "at": "2026-11-04",
+          "found": "`0 issue \"letsencrypt.org\"`",
+          "status": "ok"
+        },
+        "Certificates": {
+          "at": "2026-11-04",
+          "found": "1 on record \u00b7 issuers `Let's Encrypt` \u00b7 newest 2026-09-20 (`Let's Encrypt`) \u00b7 from crt.sh",
+          "status": "ok"
+        },
+        "DMARC (standard)": {
+          "at": "2026-11-04",
+          "found": "`v=DMARC1; p=reject; rua=mailto:dmarc@example.com`",
+          "status": "ok"
+        },
+        "DNSSEC at registry": {
+          "at": "2026-11-04",
+          "found": "`delegated`",
+          "status": "ok"
+        },
+        "DNSSEC validation": {
+          "at": "2026-11-04",
+          "found": "`validates at cloudflare, google`",
+          "status": "ok"
+        },
+        "MX (standard)": {
+          "at": "2026-11-04",
+          "found": "`10 mail.provider.test.`",
+          "status": "ok"
+        },
+        "Mail": {
+          "at": "2026-11-04",
+          "found": "`yes: 10 mail.provider.test.`",
+          "status": "ok"
+        },
+        "Nameservers, DNS": {
+          "at": "2026-11-04",
+          "found": "`ns1.provider.test`<br>`ns2.provider.test`",
+          "status": "ok"
+        },
+        "Nameservers, registry": {
+          "at": "2026-11-04",
+          "found": "`ns1.provider.test`<br>`ns2.provider.test`",
+          "status": "ok"
+        },
+        "Registrar": {
+          "at": "2026-11-04",
+          "found": "`Example Registrar, Inc. (IANA 9999)`",
+          "status": "ok"
+        },
+        "Registration expiry": {
+          "at": "2026-11-04",
+          "found": "`2027-09-01 (300 days)`",
+          "status": "ok"
+        },
+        "Registry last changed": {
+          "at": "2026-11-04",
+          "found": "`2026-01-15T10:00:00Z`",
+          "status": "ok"
+        },
+        "SPF (standard)": {
+          "at": "2026-11-04",
+          "found": "`v=spf1 include:mail.provider.test -all`",
+          "status": "ok"
+        },
+        "Transfer lock": {
+          "at": "2026-11-04",
+          "found": "`on`",
+          "status": "ok"
+        },
+        "_dmarc TXT": {
+          "at": "2026-11-04",
+          "found": "`v=DMARC1; p=reject; rua=mailto:dmarc@example.com`",
+          "status": "ok"
+        }
+      },
+      "warn_keys": []
+    },
+    "example.net": {
+      "clean_dates": [],
+      "clean_runs": 0,
+      "ct_issuers": [
+        "Let's Encrypt"
+      ],
+      "ct_misses": 0,
+      "ct_read": "2026-11-04T06:17:00+00:00",
+      "ct_seen": {
+        "1006c0ffee": "2027-01-04T00:00:00Z"
+      },
+      "ct_since": "2026-11-02T06:17:00+00:00",
+      "fail_keys": [],
+      "last_changed": "2026-01-15T10:00:00Z",
+      "last_run": "2026-11-04T06:17:00+00:00",
+      "learned": {
+        "@ CAA": {
+          "at": "2026-11-02",
+          "value": [
+            "0 issue \"letsencrypt.org\""
+          ]
+        },
+        "@ MX": {
+          "at": "2026-11-02",
+          "value": [
+            "10 mail.provider.test."
+          ]
+        },
+        "@ TXT": {
+          "at": "2026-11-02",
+          "value": [
+            "v=spf1 include:mail.provider.test -all"
+          ]
+        },
+        "_dmarc TXT": {
+          "at": "2026-11-02",
+          "value": [
+            "v=DMARC1; p=reject; rua=mailto:dmarc@example.net"
+          ]
+        },
+        "dnssec": {
+          "at": "2026-11-02",
+          "value": "on"
+        },
+        "nameservers": {
+          "at": "2026-11-02",
+          "value": [
+            "ns1.provider.test",
+            "ns2.provider.test"
+          ]
+        },
+        "registrar": {
+          "at": "2026-11-02",
+          "value": {
+            "iana": "9999",
+            "name": "Example Registrar, Inc."
+          }
+        }
+      },
+      "observed": {
+        "@ CAA": {
+          "at": "2026-11-04",
+          "found": "`0 issue \"letsencrypt.org\"`",
+          "status": "ok"
+        },
+        "@ MX": {
+          "at": "2026-11-04",
+          "found": "`10 mail.provider.test.`",
+          "status": "ok"
+        },
+        "@ TXT": {
+          "at": "2026-11-04",
+          "found": "`v=spf1 include:mail.provider.test -all`",
+          "status": "ok"
+        },
+        "CAA (standard)": {
+          "at": "2026-11-04",
+          "found": "`0 issue \"letsencrypt.org\"`",
+          "status": "ok"
+        },
+        "Certificates": {
+          "at": "2026-11-04",
+          "found": "1 on record \u00b7 issuers `Let's Encrypt` \u00b7 newest 2026-09-20 (`Let's Encrypt`) \u00b7 from crt.sh",
+          "status": "ok"
+        },
+        "DMARC (standard)": {
+          "at": "2026-11-04",
+          "found": "`v=DMARC1; p=reject; rua=mailto:dmarc@example.net`",
+          "status": "ok"
+        },
+        "DNSSEC at registry": {
+          "at": "2026-11-04",
+          "found": "`delegated`",
+          "status": "ok"
+        },
+        "DNSSEC validation": {
+          "at": "2026-11-04",
+          "found": "`validates at cloudflare, google`",
+          "status": "ok"
+        },
+        "MX (standard)": {
+          "at": "2026-11-04",
+          "found": "`10 mail.provider.test.`",
+          "status": "ok"
+        },
+        "Mail": {
+          "at": "2026-11-04",
+          "found": "`yes: 10 mail.provider.test.`",
+          "status": "ok"
+        },
+        "Nameservers, DNS": {
+          "at": "2026-11-04",
+          "found": "`ns1.provider.test`<br>`ns2.provider.test`",
+          "status": "ok"
+        },
+        "Nameservers, registry": {
+          "at": "2026-11-04",
+          "found": "`ns1.provider.test`<br>`ns2.provider.test`",
+          "status": "ok"
+        },
+        "Registrar": {
+          "at": "2026-11-04",
+          "found": "`Example Registrar, Inc. (IANA 9999)`",
+          "status": "ok"
+        },
+        "Registration expiry": {
+          "at": "2026-11-04",
+          "found": "`2026-12-15 (40 days)`",
+          "status": "warn"
+        },
+        "Registry last changed": {
+          "at": "2026-11-04",
+          "found": "`2026-01-15T10:00:00Z`",
+          "status": "ok"
+        },
+        "SPF (standard)": {
+          "at": "2026-11-04",
+          "found": "`v=spf1 include:mail.provider.test -all`",
+          "status": "ok"
+        },
+        "Transfer lock": {
+          "at": "2026-11-04",
+          "found": "`on`",
+          "status": "ok"
+        },
+        "_dmarc TXT": {
+          "at": "2026-11-04",
+          "found": "`v=DMARC1; p=reject; rua=mailto:dmarc@example.net`",
+          "status": "ok"
+        }
+      },
+      "warn_keys": [
+        "expiry-warn"
+      ]
+    },
+    "example.org": {
+      "clean_dates": [],
+      "clean_runs": 0,
+      "ct_issuers": [
+        "Example CA",
+        "Let's Encrypt"
+      ],
+      "ct_misses": 0,
+      "ct_read": "2026-11-04T06:17:00+00:00",
+      "ct_seen": {
+        "1007c0ffee": "2027-01-04T00:00:00Z",
+        "106fc0ffee": "2027-01-04T00:00:00Z"
+      },
+      "ct_since": "2026-11-02T06:17:00+00:00",
+      "fail_keys": [
+        "ct:106fc0ffee"
+      ],
+      "last_changed": "2026-01-15T10:00:00Z",
+      "last_run": "2026-11-04T06:17:00+00:00",
+      "learned": {
+        "@ CAA": {
+          "at": "2026-11-02",
+          "value": [
+            "0 issue \"letsencrypt.org\""
+          ]
+        },
+        "@ MX": {
+          "at": "2026-11-02",
+          "value": [
+            "0 ."
+          ]
+        },
+        "@ TXT": {
+          "at": "2026-11-02",
+          "value": [
+            "v=spf1 -all"
+          ]
+        },
+        "_dmarc TXT": {
+          "at": "2026-11-02",
+          "value": [
+            "v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s"
+          ]
+        },
+        "dnssec": {
+          "at": "2026-11-02",
+          "value": "on"
+        },
+        "nameservers": {
+          "at": "2026-11-02",
+          "value": [
+            "ns1.provider.test",
+            "ns2.provider.test"
+          ]
+        },
+        "registrar": {
+          "at": "2026-11-02",
+          "value": {
+            "iana": "9999",
+            "name": "Example Registrar, Inc."
+          }
+        }
+      },
+      "observed": {
+        "@ CAA": {
+          "at": "2026-11-04",
+          "found": "`0 issue \"letsencrypt.org\"`",
+          "status": "ok"
+        },
+        "@ MX": {
+          "at": "2026-11-04",
+          "found": "`0 .`",
+          "status": "ok"
+        },
+        "@ TXT": {
+          "at": "2026-11-04",
+          "found": "`v=spf1 -all`",
+          "status": "ok"
+        },
+        "CAA (standard)": {
+          "at": "2026-11-04",
+          "found": "`0 issue \"letsencrypt.org\"`",
+          "status": "ok"
+        },
+        "Certificates": {
+          "at": "2026-11-04",
+          "found": "2 on record \u00b7 issuers `Example CA`<br>`Let's Encrypt` \u00b7 newest 2026-11-03 (`Example CA`) \u00b7 from crt.sh",
+          "status": "fail"
+        },
+        "DKIM (standard)": {
+          "at": "2026-11-04",
+          "found": "`v=DKIM1; p=`",
+          "status": "ok"
+        },
+        "DMARC (standard)": {
+          "at": "2026-11-04",
+          "found": "`v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s`",
+          "status": "ok"
+        },
+        "DNSSEC at registry": {
+          "at": "2026-11-04",
+          "found": "`delegated`",
+          "status": "ok"
+        },
+        "DNSSEC validation": {
+          "at": "2026-11-04",
+          "found": "`validates at cloudflare, google`",
+          "status": "ok"
+        },
+        "MX (standard)": {
+          "at": "2026-11-04",
+          "found": "`0 .`",
+          "status": "ok"
+        },
+        "Mail": {
+          "at": "2026-11-04",
+          "found": "`no: null MX`",
+          "status": "ok"
+        },
+        "Nameservers, DNS": {
+          "at": "2026-11-04",
+          "found": "`ns1.provider.test`<br>`ns2.provider.test`",
+          "status": "ok"
+        },
+        "Nameservers, registry": {
+          "at": "2026-11-04",
+          "found": "`ns1.provider.test`<br>`ns2.provider.test`",
+          "status": "ok"
+        },
+        "Registrar": {
+          "at": "2026-11-04",
+          "found": "`Example Registrar, Inc. (IANA 9999)`",
+          "status": "ok"
+        },
+        "Registration expiry": {
+          "at": "2026-11-04",
+          "found": "`2027-09-01 (300 days)`",
+          "status": "ok"
+        },
+        "Registry last changed": {
+          "at": "2026-11-04",
+          "found": "`2026-01-15T10:00:00Z`",
+          "status": "ok"
+        },
+        "SPF (standard)": {
+          "at": "2026-11-04",
+          "found": "`v=spf1 -all`",
+          "status": "ok"
+        },
+        "Transfer lock": {
+          "at": "2026-11-04",
+          "found": "`on`",
+          "status": "ok"
+        },
+        "_dmarc TXT": {
+          "at": "2026-11-04",
+          "found": "`v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s`",
+          "status": "ok"
+        }
+      },
+      "warn_keys": []
+    },
+    "old-campaign.test": {
+      "clean_dates": [],
+      "clean_runs": 0,
+      "ct_issuers": [],
+      "ct_misses": 0,
+      "ct_read": "2026-11-04T06:17:00+00:00",
+      "ct_seen": {},
+      "ct_since": "2026-11-02T06:17:00+00:00",
+      "fail_keys": [
+        "nameservers-dns",
+        "nameservers-registry"
+      ],
+      "last_changed": "2026-11-02T21:40:00Z",
+      "last_run": "2026-11-04T06:17:00+00:00",
+      "learned": {
+        "dnssec": {
+          "at": "2026-11-02",
+          "value": "on"
+        },
+        "nameservers": {
+          "at": "2026-11-02",
+          "value": [
+            "ns1.provider.test",
+            "ns2.provider.test"
+          ]
+        },
+        "registrar": {
+          "at": "2026-11-02",
+          "value": {
+            "iana": "9999",
+            "name": "Example Registrar, Inc."
+          }
+        }
+      },
+      "observed": {
+        "@ CAA": {
+          "at": "2026-11-04",
+          "found": "`0 issue \";\"`",
+          "status": "ok"
+        },
+        "@ MX": {
+          "at": "2026-11-04",
+          "found": "`0 .`",
+          "status": "ok"
+        },
+        "@ TXT (SPF)": {
+          "at": "2026-11-04",
+          "found": "`v=spf1 -all`",
+          "status": "ok"
+        },
+        "Certificates": {
+          "at": "2026-11-04",
+          "found": "0 on record \u00b7 from crt.sh",
+          "status": "ok"
+        },
+        "DKIM probe": {
+          "at": "2026-11-04",
+          "found": "`v=DKIM1; p=`",
+          "status": "ok"
+        },
+        "DNSSEC at registry": {
+          "at": "2026-11-04",
+          "found": "`delegated`",
+          "status": "ok"
+        },
+        "DNSSEC validation": {
+          "at": "2026-11-04",
+          "found": "`validates at cloudflare, google`",
+          "status": "ok"
+        },
+        "Nameservers, DNS": {
+          "at": "2026-11-04",
+          "found": "`ns1.elsewhere.test`<br>`ns2.elsewhere.test`",
+          "status": "fail"
+        },
+        "Nameservers, registry": {
+          "at": "2026-11-04",
+          "found": "`ns1.elsewhere.test`<br>`ns2.elsewhere.test`",
+          "status": "fail"
+        },
+        "Registrar": {
+          "at": "2026-11-04",
+          "found": "`Example Registrar, Inc. (IANA 9999)`",
+          "status": "ok"
+        },
+        "Registration expiry": {
+          "at": "2026-11-04",
+          "found": "`2027-09-01 (300 days)`",
+          "status": "ok"
+        },
+        "Registry last changed": {
+          "at": "2026-11-04",
+          "found": "`2026-11-02T21:40:00Z`",
+          "status": "ok"
+        },
+        "Transfer lock": {
+          "at": "2026-11-04",
+          "found": "`on`",
+          "status": "ok"
+        },
+        "_dmarc TXT": {
+          "at": "2026-11-04",
+          "found": "`v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s`",
+          "status": "ok"
+        }
+      },
+      "warn_keys": []
+    },
+    "spare-name.test": {
+      "clean_dates": [
+        "2026-11-03",
+        "2026-11-04"
+      ],
+      "clean_runs": 3,
+      "ct_issuers": [],
+      "ct_misses": 0,
+      "ct_read": "2026-11-04T06:17:00+00:00",
+      "ct_seen": {},
+      "ct_since": "2026-11-02T06:17:00+00:00",
+      "fail_keys": [],
+      "last_changed": "2026-01-15T10:00:00Z",
+      "last_run": "2026-11-04T06:17:00+00:00",
+      "learned": {
+        "dnssec": {
+          "at": "2026-11-02",
+          "value": "on"
+        },
+        "nameservers": {
+          "at": "2026-11-02",
+          "value": [
+            "ns1.provider.test",
+            "ns2.provider.test"
+          ]
+        },
+        "registrar": {
+          "at": "2026-11-02",
+          "value": {
+            "iana": "9999",
+            "name": "Example Registrar, Inc."
+          }
+        }
+      },
+      "observed": {
+        "@ CAA": {
+          "at": "2026-11-04",
+          "found": "`0 issue \";\"`",
+          "status": "ok"
+        },
+        "@ MX": {
+          "at": "2026-11-04",
+          "found": "`0 .`",
+          "status": "ok"
+        },
+        "@ TXT (SPF)": {
+          "at": "2026-11-04",
+          "found": "`v=spf1 -all`",
+          "status": "ok"
+        },
+        "Certificates": {
+          "at": "2026-11-04",
+          "found": "0 on record \u00b7 from crt.sh",
+          "status": "ok"
+        },
+        "DKIM probe": {
+          "at": "2026-11-04",
+          "found": "`v=DKIM1; p=`",
+          "status": "ok"
+        },
+        "DNSSEC at registry": {
+          "at": "2026-11-04",
+          "found": "`delegated`",
+          "status": "ok"
+        },
+        "DNSSEC validation": {
+          "at": "2026-11-04",
+          "found": "`validates at cloudflare, google`",
+          "status": "ok"
+        },
+        "Nameservers, DNS": {
+          "at": "2026-11-04",
+          "found": "`ns1.provider.test`<br>`ns2.provider.test`",
+          "status": "ok"
+        },
+        "Nameservers, registry": {
+          "at": "2026-11-04",
+          "found": "`ns1.provider.test`<br>`ns2.provider.test`",
+          "status": "ok"
+        },
+        "Registrar": {
+          "at": "2026-11-04",
+          "found": "`Example Registrar, Inc. (IANA 9999)`",
+          "status": "ok"
+        },
+        "Registration expiry": {
+          "at": "2026-11-04",
+          "found": "`2027-09-01 (300 days)`",
+          "status": "ok"
+        },
+        "Registry last changed": {
+          "at": "2026-11-04",
+          "found": "`2026-01-15T10:00:00Z`",
+          "status": "ok"
+        },
+        "Transfer lock": {
+          "at": "2026-11-04",
+          "found": "`on`",
+          "status": "ok"
+        },
+        "_dmarc TXT": {
+          "at": "2026-11-04",
+          "found": "`v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s`",
+          "status": "ok"
+        }
+      },
+      "warn_keys": []
+    },
+    "typo-catch.test": {
+      "clean_dates": [
+        "2026-11-03",
+        "2026-11-04"
+      ],
+      "clean_runs": 3,
+      "ct_issuers": [],
+      "ct_misses": 0,
+      "ct_read": "2026-11-04T06:17:00+00:00",
+      "ct_seen": {},
+      "ct_since": "2026-11-02T06:17:00+00:00",
+      "fail_keys": [],
+      "last_changed": "2026-01-15T10:00:00Z",
+      "last_run": "2026-11-04T06:17:00+00:00",
+      "learned": {
+        "dnssec": {
+          "at": "2026-11-02",
+          "value": "on"
+        },
+        "nameservers": {
+          "at": "2026-11-02",
+          "value": [
+            "ns1.provider.test",
+            "ns2.provider.test"
+          ]
+        },
+        "registrar": {
+          "at": "2026-11-02",
+          "value": {
+            "iana": "9999",
+            "name": "Example Registrar, Inc."
+          }
+        }
+      },
+      "observed": {
+        "@ CAA": {
+          "at": "2026-11-04",
+          "found": "`0 issue \";\"`",
+          "status": "ok"
+        },
+        "@ MX": {
+          "at": "2026-11-04",
+          "found": "`0 .`",
+          "status": "ok"
+        },
+        "@ TXT (SPF)": {
+          "at": "2026-11-04",
+          "found": "`v=spf1 -all`",
+          "status": "ok"
+        },
+        "Certificates": {
+          "at": "2026-11-04",
+          "found": "0 on record \u00b7 from crt.sh",
+          "status": "ok"
+        },
+        "DKIM probe": {
+          "at": "2026-11-04",
+          "found": "`v=DKIM1; p=`",
+          "status": "ok"
+        },
+        "DNSSEC at registry": {
+          "at": "2026-11-03",
+          "found": "`delegated`",
+          "status": "ok"
+        },
+        "DNSSEC validation": {
+          "at": "2026-11-04",
+          "found": "`validates at cloudflare, google`",
+          "status": "ok"
+        },
+        "Nameservers, DNS": {
+          "at": "2026-11-04",
+          "found": "`ns1.provider.test`<br>`ns2.provider.test`",
+          "status": "ok"
+        },
+        "Nameservers, registry": {
+          "at": "2026-11-03",
+          "found": "`ns1.provider.test`<br>`ns2.provider.test`",
+          "status": "ok"
+        },
+        "Registrar": {
+          "at": "2026-11-03",
+          "found": "`Example Registrar, Inc. (IANA 9999)`",
+          "status": "ok"
+        },
+        "Registration expiry": {
+          "at": "2026-11-03",
+          "found": "`2027-09-01 (301 days)`",
+          "status": "ok"
+        },
+        "Registry last changed": {
+          "at": "2026-11-03",
+          "found": "`2026-01-15T10:00:00Z`",
+          "status": "ok"
+        },
+        "Transfer lock": {
+          "at": "2026-11-03",
+          "found": "`on`",
+          "status": "ok"
+        },
+        "_dmarc TXT": {
+          "at": "2026-11-04",
+          "found": "`v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s`",
+          "status": "ok"
+        }
+      },
+      "warn_keys": [
+        "registry-unreachable"
+      ]
+    }
+  },
+  "runs": 3,
+  "version": 1
+}

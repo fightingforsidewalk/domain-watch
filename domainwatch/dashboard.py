@@ -3,7 +3,9 @@ Domains near expiry first, then live domains, then parked ones, then registratio
 each as a summary table, one row per domain, worst first (expiry failures before any other), and
 under it each of those domains' fields in a <details> section, open for live domains and
 collapsed for the others: what was expected (and why: pinned in the config, a standard, or
-learned on first sight), what this run found, and the status. GitHub strips colour styling, so a
+learned on first sight), what this run found, and the status. A warning or failure that no
+field's row shows (a source that didn't answer, say) gets a row of its own, so the counts in a
+summary are counts of rows a reader can find (see rows). GitHub strips colour styling, so a
 status is an emoji dot with its word beside it, for screen readers and for search. Every value
 from outside arrives already made safe by model.code(), so nothing a DNS record or a registry
 says can turn into a link, an image or a broken table here."""
@@ -18,7 +20,7 @@ from typing import Dict, List, Optional, Tuple
 
 from . import __version__
 from .config import Config
-from .model import FAIL, FIRST_SIGHT, LEARNED, N_A, OFF, OK, UNKNOWN, WARN, Field, Report
+from .model import FAIL, FIRST_SIGHT, LEARNED, N_A, OFF, OK, UNKNOWN, WARN, Field, Finding, Report, code, redact
 
 FIRST = ("Registrar", "Nameservers, registry", "Nameservers, DNS", "Transfer lock", "Registration expiry",
          "Registry last changed", "DNSSEC at registry", "DNSSEC validation")   # then the records, then certificates
@@ -28,16 +30,30 @@ FIRST = ("Registrar", "Nameservers, registry", "Nameservers, DNS", "Transfer loc
 # full values are listed under its table. Values with spaces wrap, so they are left whole.
 LONG = 40
 DOT = {OK: "🟢", FAIL: "🔴", WARN: "🟡", UNKNOWN: "⚪", LEARNED: "🔵", N_A: "➖", OFF: "➖"}
-LEGEND = ("🔴 fail · 🟡 warn · 🟢 ok · 🔵 learned (recorded on first sight and not yet confirmed: pin the value "
-          "in the config to confirm it) · ⚪ unknown (not seen this run; never shown as ok) · ➖ n/a (doesn't apply: "
-          "the domain's TLD has no RDAP service, so its registry fields and expiry aren't watched) · "
-          "➖ off (optional) (DNSSEC isn't used and isn't required; removing it once it was on is a failure). "
+LEGEND_TITLE = "How to read this"
+LEGEND = ("🔴 fail", "🟡 warn", "🟢 ok",
+          "🔵 learned (recorded on first sight and not yet confirmed: pin the value in the config to confirm it)",
+          "⚪ unknown (not seen this run; never shown as ok)",
+          "➖ n/a (doesn't apply: the domain's TLD has no RDAP service, so its registry fields and expiry "
+          "aren't watched)",
+          "➖ off (optional) (DNSSEC isn't used and isn't required; removing it once it was on is a failure)",
           "A Certificates row that is unknown or learned only because the certificate logs couldn't be read "
           "this run doesn't hold the domain's dot off green.")
 COLUMNS = ("**DNSSEC** column: 🟢 on (delegated and validating) · ➖ off (not delegated; optional) · 🔴 broken "
            "(removed after being seen on, or not validating) · ⚪ unknown (the sources couldn't be read).",
            "**Certs** column: the Certificates row's own status, as in the domain's details "
            "(live and parked only; a registration domain's certificates aren't checked).")
+
+# Which field's row shows a check's warning or failure, the live standard's row before the
+# record's own. A check not named here (a DNS or registry lookup that got no answer, the watch's
+# own error, any check added later) has no field, so its findings get rows of their own.
+OWNERS = {"registrar": ("Registrar",), "transfer-lock": ("Transfer lock",), "expiry": ("Registration expiry",),
+          "registry-updated": ("Registry last changed",), "dnssec": ("DNSSEC at registry", "DNSSEC validation"),
+          "mx": ("MX (standard)",), "null-mx": ("MX (standard)", "@ MX"), "spf": ("SPF (standard)", "@ TXT (SPF)"),
+          "dmarc": ("DMARC (standard)", "_dmarc TXT"), "dkim": ("DKIM (standard)", "DKIM probe"),
+          "caa": ("CAA (standard)", "@ CAA"), "certificates": ("Certificates",)}
+NS_OWNERS = {"nameservers-registry": ("Nameservers, registry",), "nameservers-dns": ("Nameservers, DNS",)}
+RESOLVERS = "an answer from at least one of the two public DNS resolvers"
 
 
 def render(cfg: Config, reports: List[Report], issues: Optional[Dict[str, Tuple[int, str]]],
@@ -46,8 +62,13 @@ def render(cfg: Config, reports: List[Report], issues: Optional[Dict[str, Tuple[
     when = f"{now:%Y-%m-%d %H:%M} UTC"
     opened = " · ".join(f"[{label} #{n}]({url})" if url.startswith("https://") else f"{label} #{n}"
                         for label, n, url in (digests or []))
-    parts = [f"# domain-watch dashboard\n\nWritten by domain-watch {__version__} at {when}, from public data "
-             f"only. {note + ' ' if note else ''}{'Open digests: ' + opened + '. ' if opened else ''}{LEGEND}"]
+    # the header: a sentence or two for the run, the open digests on a line, the legend folded away
+    parts = ["# domain-watch dashboard",
+             f"Written by domain-watch {__version__} at {when}, from public data only.{' ' + note if note else ''}"]
+    if opened:
+        parts.append(f"Open digests: {opened}")
+    parts.append("\n".join(["<details>", f"<summary>{LEGEND_TITLE}</summary>", ""] + [f"- {line}" for line in LEGEND]
+                           + ["", "</details>"]))
     soon = expiring(cfg, by_domain)
     if soon:                                           # the first thing to see, when there is anything
         rows = ["## Expiring soon " + f"({len(soon)})", "",
@@ -82,7 +103,7 @@ def table(heading: str, profile: str, reps: List[Report], issues: Optional[Dict[
         d = rep.subject
         rows.append(f"| {status_cell(worst(rep))} | [{d}](#{anchor(d)}) |" + (f" {mail_cell(rep)} |" if live else "")
                     + f" {dnssec_cell(rep)} |" + (f" {certs_cell(rep)} |" if certs else "")
-                    + f" {len(rep.of(FAIL))} | {len(rep.of(WARN))} | {days_to_expiry(rep)} | "
+                    + f" {count(rep, FAIL)} | {count(rep, WARN)} | {days_to_expiry(rep)} | "
                     f"{issue_link(issues, d, issue_prefix)} |")
     return "\n".join(rows)
 
@@ -165,15 +186,16 @@ def section(domain: str, profile: str, rep: Report, link: str, when: str) -> str
              f"<summary>{DOT[worst(rep)]} <b>{domain}</b> · {profile} · {summary(rep)}</summary>", "",
              f"Open issue: {link} · registration expires {field_found(rep, 'Registration expiry')} · "
              f"last checked {when}", ""]
+    skipped = any(f.check == "deadline" for f in rep.findings)
     if any(f.check == "watch" for f in rep.findings):
-        lines.append("The watch hit an unexpected error checking this domain this run (see the run log), "
-                     "so nothing is shown for it.")
-    elif any(f.check == "deadline" for f in rep.findings):
+        lines += ["The watch hit an unexpected error checking this domain this run (see the run log), "
+                  "so none of its fields are shown.", ""]
+    elif skipped:
         lines.append("Not checked this run: the run reached its time limit. The next run checks it.")
-    else:
+    if not skipped:
         full: Dict[str, List[str]] = {}            # a long value, in full -> where it appears
         lines += ["| Field | Status | Expected | Found |", "|---|---|---|---|"]
-        for f in ordered(rep.fields):
+        for f in rows(rep):
             lines.append(f"| {f.name} | {status_cell(f.status)} | {shorten(expected_cell(f), full, f'{f.name}, expected')} | "
                          f"{shorten(found_cell(f), full, f'{f.name}, found')} |")
         if full:
@@ -201,6 +223,61 @@ def shorten(cell: str, full: Dict[str, List[str]], where: str) -> str:
 def ordered(fields: List[Field]) -> List[Field]:
     rank = {name: i for i, name in enumerate(FIRST)}
     return sorted(fields, key=lambda f: (rank.get(f.name, len(FIRST)), f.name == "Certificates"))
+
+
+def rows(rep: Report) -> List[Field]:
+    """Every row of a domain's details: first a row for each warning or failure that no field's
+    row shows, then the fields in order. A field's row shows one finding of its own check when
+    the row's status is the finding's level. So a lookup that got no answer, a second finding on
+    one field, and a warning on a field whose row says fail each get a row, named for what
+    happened. A check this function doesn't know gets a row too: the mistake to avoid is a count
+    with nothing to point at. Nothing here is saved or alerted on: rep.fields is left as it is."""
+    fields, taken, extra = ordered(rep.fields), set(), []
+    for f in rep.of(FAIL, WARN):
+        names = owners(f, rep.subject)
+        row = next((x for n in names for x in fields if x.name == n and x.status == f.level and id(x) not in taken), None)
+        if row is not None:
+            taken.add(id(row))
+        else:
+            extra.append(unseen(f, next((x.name for n in names for x in fields if x.name == n), "")))
+    return extra + fields
+
+
+def owners(f: Finding, domain: str) -> Tuple[str, ...]:
+    """The names of the fields whose row can show this finding, likeliest first."""
+    if f.check == "nameservers":
+        return NS_OWNERS.get(f.key, ())
+    if f.check == "records":                           # key: records:<full name>:<type>, field: "<label> <type>"
+        name, _, rtype = f.key[len("records:"):].rpartition(":")
+        labels = [name] + (["@", ""] if name == domain else [name[:-len(domain) - 1]] if name.endswith("." + domain) else [])
+        return tuple(f"{label} {rtype}" for label in labels)
+    return OWNERS.get(f.check, ())
+
+
+def unseen(f: Finding, field: str) -> Field:
+    """The row for a warning or failure no field's row shows. field: the field it belongs to, if
+    any. What was found is the finding's own sentence, made safe as every outside value is."""
+    kind, _, rest = f.key.partition(":")
+    what = code(rest.replace(":", " "))                # for a DNS lookup: the name and the record type
+    if kind == "registry-unreachable":
+        name, want = "Registry did not answer", "an answer from the domain's registry (its RDAP service)"
+    elif kind == "dns-unreachable":
+        name, want = f"DNS did not answer: {what}", RESOLVERS
+    elif kind == "dns-disagree":
+        name, want = f"DNS resolvers disagree: {what}", "the same answer from both public DNS resolvers"
+    elif kind == "dnssec-unreachable":
+        name, want = "DNSSEC test did not answer", RESOLVERS
+    elif f.check == "watch":
+        name, want = "The watch's own error", "every check to run"
+    else:
+        name = f"{field}: another finding" if field else f"Other finding: {code(f.check)}"
+        want = "no failure" if f.level == FAIL else "no warning"
+    return Field(name, want, code(redact(f.message)), f.level)
+
+
+def count(rep: Report, status: str) -> int:
+    """How many rows of the domain's details have this status: the number its summaries give."""
+    return sum(1 for f in rows(rep) if f.status == status)
 
 
 def expected_cell(f: Field) -> str:
@@ -233,7 +310,7 @@ def field_found(rep: Report, name: str) -> str:
 def summary(rep: Report) -> str:
     if any(f.check == "watch" for f in rep.findings):
         return "error"
-    bits = [f"{len(rep.of(FAIL))} fail", f"{len(rep.of(WARN))} warn"]
+    bits = [f"{count(rep, FAIL)} fail", f"{count(rep, WARN)} warn"]
     for status in (LEARNED, UNKNOWN):
         n = sum(1 for f in rep.fields if f.status == status)
         if n:

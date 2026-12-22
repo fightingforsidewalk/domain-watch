@@ -1,6 +1,22 @@
 # domain-watch dashboard
 
-Written by domain-watch 1.0.0 at 2026-11-04 06:17 UTC, from public data only. This run took 28 s and read certificates for 6 of 6 domains; Cert Spotter has 10 of its 10 keyless queries left this hour. Open digests: [live digest #1](https://github.com/owner/repo/issues/1) · [parked digest #2](https://github.com/owner/repo/issues/2). 🔴 fail · 🟡 warn · 🟢 ok · 🔵 learned (recorded on first sight and not yet confirmed: pin the value in the config to confirm it) · ⚪ unknown (not seen this run; never shown as ok) · ➖ n/a (doesn't apply: the domain's TLD has no RDAP service, so its registry fields and expiry aren't watched) · ➖ off (optional) (DNSSEC isn't used and isn't required; removing it once it was on is a failure). A Certificates row that is unknown or learned only because the certificate logs couldn't be read this run doesn't hold the domain's dot off green.
+Written by domain-watch 1.1.0 at 2026-11-04 06:17 UTC, from public data only. This run took 28 s and read certificates for 6 of 6 domains; Cert Spotter has 10 of its 10 keyless queries left this hour.
+
+Open digests: [live digest #1](https://github.com/owner/repo/issues/1) · [parked digest #2](https://github.com/owner/repo/issues/2)
+
+<details>
+<summary>How to read this</summary>
+
+- 🔴 fail
+- 🟡 warn
+- 🟢 ok
+- 🔵 learned (recorded on first sight and not yet confirmed: pin the value in the config to confirm it)
+- ⚪ unknown (not seen this run; never shown as ok)
+- ➖ n/a (doesn't apply: the domain's TLD has no RDAP service, so its registry fields and expiry aren't watched)
+- ➖ off (optional) (DNSSEC isn't used and isn't required; removing it once it was on is a failure)
+- A Certificates row that is unknown or learned only because the certificate logs couldn't be read this run doesn't hold the domain's dot off green.
+
+</details>
 
 ## Expiring soon (1)
 
@@ -152,6 +168,7 @@ Open issue: none · registration expires unknown · last checked 2026-11-04 06:1
 
 | Field | Status | Expected | Found |
 |---|---|---|---|
+| Registry did not answer | 🟡 warn | an answer from the domain's registry (its RDAP service) | `registry lookup failed (RDAP: HTTP 429 for typo-catch.test, after 2 retries; next run tries again); registry checks skipped this run` |
 | Registrar | ⚪ unknown | `Example Registrar, Inc. (IANA 9999)` (learned 2026-11-02, not confirmed) | unknown (last seen `Example Registrar, Inc. (IANA 9999)` on 2026-11-03) |
 | Nameservers, registry | ⚪ unknown | `ns1.provider.test`<br>`ns2.provider.test` (learned 2026-11-02, not confirmed) | unknown (last seen `ns1.provider.test`<br>`ns2.provider.test` on 2026-11-03) |
 | Nameservers, DNS | 🟢 ok | `ns1.provider.test`<br>`ns2.provider.test` (learned 2026-11-02, not confirmed) | `ns1.provider.test`<br>`ns2.provider.test` |

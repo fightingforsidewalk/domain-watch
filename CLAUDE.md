@@ -66,7 +66,7 @@ step, a tail, a next action, or a question in a handback** — it is settled and
 ## Commands
 
 - tests: `python3 -m unittest discover -s tests`, on Python 3.11 or later (CI runs it as
-  `python -m unittest discover -s tests` on Python 3.12) — 194 tests as of 2026-12-22. The
+  `python -m unittest discover -s tests` on Python 3.12) — 212 tests as of 2026-12-22. The
   count to report is the one from the `tests` run on the pushed commit. The tests run
   against a pretend internet (`tests/fakenet.py`) and never touch the network.
 - signers: `.github/workflows/signers.yml` runs in CI only. It fails unless every commit
