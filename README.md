@@ -8,6 +8,15 @@ It uses public data only, from free sources, and needs no secrets and no paid se
 - **RDAP**, the registry's own record: registrar, nameservers, status codes, expiry, last-updated date and DNSSEC delegation.
 - **Certificate transparency** logs, for every certificate issued for the domain: crt.sh's search first, and Cert Spotter's public API when crt.sh doesn't answer. Neither needs a key.
 
+## What you get
+
+Two things to read, and both have a sample here:
+
+- **A dashboard**, one page with every domain on it, worst first: [examples/DASHBOARD.example.md](examples/DASHBOARD.example.md).
+- **A digest issue** that lists only the domains needing you, and notifies you when that list changes: [examples/digest.example.md](examples/digest.example.md).
+
+The samples show six made-up domains on the third day of a watch: two with nothing wrong, one whose registration ends in 40 days, one with a certificate from an authority it never chose, one whose nameservers were changed, and one whose registry didn't answer that day. The tool's own code wrote both files from a simulated internet, and a test fails if they stop matching what it writes. Every name in them is a reserved one, and their links to issues and to a repository lead nowhere.
+
 ## What it checks
 
 Each domain has an entry in the config file, with a profile: **parked** (owned but not used), **live**, or **registration** (listed for sale on a marketplace that controls its DNS). A registration domain gets checks 1 to 4 and 6 only: its registrar, nameservers, transfer lock, expiry, DNSSEC and registry record. Its records and certificates are the marketplace's, so they aren't checked, and its alerts go in the parked digest.
@@ -143,6 +152,7 @@ On every push, GitHub Actions runs the suite (`.github/workflows/tests.yml`) and
 
 ## Changes
 
+- **Unreleased** (no version change: the watch is untouched). A sample dashboard and a sample digest issue, `examples/DASHBOARD.example.md` and `examples/digest.example.md`, linked from a new "What you get" section. The tool's own code writes them, from a made-up portfolio on reserved names run against the tests' simulated internet with the clock fixed. `tests/test_samples.py` fails when either file differs from what the tool writes, and `python3 tests/test_samples.py --write` writes them again.
 - **1.0.0** (2026-12-22). The first public release. No check, standard or alert changed from 0.9.1. The watch looks at each domain you own from the outside every day: its registrar and nameservers, transfer lock, expiry, DNSSEC, mail and CAA records, and any new certificate, from public data only, alerting only when something changes or fails. Run it on GitHub Actions with `examples/workflow.yml`, in the container, or through the AWS Lambda handler, which is still untested on AWS.
 - **2026-12-22** (no version change: the watch is untouched). The tool now has a repository of its own, under the MIT License. The scheduled workflow becomes an example for your own repository, `examples/workflow.yml`, which checks this tool out beside your config. A new check fails when a commit or release tag isn't signed by a key in `.github/allowed_signers`.
 - **2026-12-21** (no version change: the watch is untouched). HARDENING.md: a live domain on Cloudflare takes four visible CAA records (`letsencrypt.org`, `pki.goog`, `ssl.com`, `sectigo.com`) and no `digicert.com` record, since Cloudflare publishes that entry itself while Universal SSL is on; `cert_issuers` still pins all five names, because the watch checks the published answer. New rule: never copy a CAA set from another zone (ruled 2026-11-28).
