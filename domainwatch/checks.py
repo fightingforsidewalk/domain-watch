@@ -48,7 +48,7 @@ def fqdn(domain: str, label: str) -> str:
 
 
 def resolve(ctx: Context, name: str, rtype: str, rep: Report) -> Optional[Set[str]]:
-    """Ask both resolvers. Returns the normalised answer, or None if neither could be reached.
+    """Ask both resolvers. Returns the normalized answer, or None if neither could be reached.
     A disagreement between them is reported as a warning, with the first answer used. An answer
     is asked for once a run: the live standards and the learned records read the same ones."""
     if (name, rtype) in ctx.dns:
@@ -730,7 +730,7 @@ def carry(rep: Report, state: dict, expected: str, basis: str, due: str, why: st
 
 # ── certificate authorities, by the names CAA and the logs use ─────────────
 
-# CAA names a CA by domain; certificate logs name it by organisation, and not always the same
+# CAA names a CA by domain; certificate logs name it by organization, and not always the same
 # one (crt.sh says "SSL Corporation" where Cert Spotter says "SSL.com"). Both map to one key.
 CAA_FAMILIES = {"letsencrypt.org": "letsencrypt", "pki.goog": "google", "ssl.com": "sslcom",
                 "sectigo.com": "sectigo", "comodoca.com": "sectigo", "digicert.com": "digicert",

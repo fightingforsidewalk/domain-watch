@@ -72,7 +72,7 @@ class Rdap:
         return base if base.endswith("/") else base + "/"
 
     def lookup(self, domain: str) -> Registration:
-        """A 429 is retried after BACKOFF's waits. Retry-After isn't honoured: fetch_json doesn't
+        """A 429 is retried after BACKOFF's waits. Retry-After isn't honored: fetch_json doesn't
         return response headers, so the fixed waits stand in for it."""
         url = self.server_for(domain) + "domain/" + domain
         status, body = 0, None

@@ -24,7 +24,7 @@ from .model import FAIL, INFO, ORDER, WARN, Report, log, redact
 LABEL = "domain-watch"
 SEED_LABEL = "seeded-fault"
 OLD_DIGEST_TITLE = f"{LABEL}: portfolio digest"   # 0.5 and 0.6: one digest for everything; retired
-GROUPS = (("live", "1d76db"), ("parked", "c5def5"))  # digest mode keeps one issue per profile, labelled so
+GROUPS = (("live", "1d76db"), ("parked", "c5def5"))  # digest mode keeps one issue per profile, labeled so
 
 
 def group_of(profile: str) -> str:

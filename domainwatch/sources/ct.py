@@ -18,7 +18,7 @@ RETRY_PAUSE = 2.0     # seconds before crt.sh's one retry
 @dataclass
 class Cert:
     serial: str        # hex, lower case, no leading zeros: the identity both sources share
-    issuer: str        # the issuer's organisation, e.g. "Let's Encrypt"
+    issuer: str        # the issuer's organization, e.g. "Let's Encrypt"
     issuer_name: str   # the full issuer distinguished name
     names: str
     not_before: str

@@ -17,7 +17,7 @@ class ConfigError(Exception):
 
 DOMAIN_RE = re.compile(r"(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}")
 
-# Every key the file may hold. Anything else is refused at load, so a misspelt key fails loudly
+# Every key the file may hold. Anything else is refused at load, so a misspelled key fails loudly
 # instead of leaving its setting at the default.
 TOP_KEYS = ("watch", "domains")
 WATCH_KEYS = ("state", "alert", "expiry_warn_days", "expiry_fail_days")

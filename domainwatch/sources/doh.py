@@ -1,4 +1,4 @@
-"""DNS over HTTPS, JSON flavour, from two public resolvers. The AD flag in the answer says the
+"""DNS over HTTPS, JSON flavor, from two public resolvers. The AD flag in the answer says the
 resolver validated DNSSEC for it."""
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ def query_both(fetch: Callable, name: str, rtype: str) -> List[Answer]:
     return [query(fetch, r, name, rtype) for r in RESOLVERS]
 
 
-# ── normalising answers so two resolvers, and the expected records, can be compared ──
+# ── normalizing answers so two resolvers, and the expected records, can be compared ──
 
 def name(n: str) -> str:
     return n.strip().lower().rstrip(".")

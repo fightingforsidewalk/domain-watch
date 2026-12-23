@@ -6,7 +6,7 @@ collapsed for the others: what was expected (and why: pinned in the config, a st
 learned on first sight), what this run found, and the status. A warning or failure that no
 field's row shows (a source that didn't answer, say) gets a row of its own, so the counts in a
 summary are counts of rows a reader can find (see rows), and a domain's dot and its place in
-its table follow those same rows (see worst). GitHub strips colour styling, so a
+its table follow those same rows (see worst). GitHub strips color styling, so a
 status is an emoji dot with its word beside it, for screen readers and for search. Every value
 from outside arrives already made safe by model.code(), so nothing a DNS record or a registry
 says can turn into a link, an image or a broken table here."""
